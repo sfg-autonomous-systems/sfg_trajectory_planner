@@ -96,8 +96,11 @@ namespace sfg_trajectory_planner::app::editor
         auto dirty = false;
         auto record_object = false;
         auto add_waypoint = false;
+
         auto action_name = trajectory->get_action_name();
         auto frame_id = trajectory->get_frame_id();
+        auto interpolate_waypoints = trajectory->get_interpolate_waypoints();
+        auto interpolation_spacing = trajectory->get_interpolation_spacing();
         auto color = trajectory->get_color();
 
         dirty |= ImGui::InputText("Action Name", &action_name, ImGuiInputTextFlags_EnterReturnsTrue);
@@ -106,22 +109,41 @@ namespace sfg_trajectory_planner::app::editor
         dirty |= ImGui::InputText("Frame ID", &frame_id, ImGuiInputTextFlags_EnterReturnsTrue);
         record_object |= ImGui::IsItemActivated();
 
+        const auto spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+
+        // The slider is shortened by the checkbox's width, so that the label lines up with those of the other fields.
+        ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - spacing);
+        ImGui::BeginDisabled(!interpolate_waypoints);
+        dirty |= ImGui::SliderFloat(
+            "##interpolation_spacing",
+            &interpolation_spacing,
+            core::Trajectory::s_min_interpolation_spacing,
+            1.0f,
+            "%.3f",
+            ImGuiSliderFlags_AlwaysClamp);
+        record_object |= ImGui::IsItemActivated();
+        ImGui::EndDisabled();
+
+        ImGui::SameLine(0.0f, spacing);
+        dirty |= ImGui::Checkbox("##interpolate_waypoints", &interpolate_waypoints);
+        record_object |= ImGui::IsItemActivated();
+        ImGui::SetItemTooltip("Interpolate Waypoints");
+
+        ImGui::SameLine(0.0f, spacing);
+        ImGui::TextUnformatted("Interpolation Spacing [m]");
+
         dirty |= ImGui::ColorEdit3("Color", glm::value_ptr(color));
         record_object |= ImGui::IsItemActivated();
 
-        if (ImGui::BeginTable("waypoints_table", 4, s_waypoints_table_flags))
+        if (ImGui::BeginTable("waypoints_table", 3, s_waypoints_table_flags))
         {
             ImGui::TableSetupColumn("Waypoint", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("Time from last [s]", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("Transform", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_IndentDisable, ImGui::CalcTextSize(s_add_button_text).x + ImGui::GetStyle().ItemSpacing.x);
 
             ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
             ImGui::TableNextColumn();
             ImGui::TableHeader("Waypoint");
-
-            ImGui::TableNextColumn();
-            ImGui::TableHeader("Time from last [s]");
 
             ImGui::TableNextColumn();
             ImGui::TableHeader("Transform");
@@ -154,14 +176,8 @@ namespace sfg_trajectory_planner::app::editor
                 auto waypoint_dirty = false;
                 auto waypoint_record_object = false;
                 auto remove_waypoint = false;
-                auto time_from_last = trajectory->get_waypoint_time_from_last(index);
                 auto transform_ls = trajectory->get_waypoint_transform_ls(index);
                 auto constraints = trajectory->get_waypoint_constraints(index);
-
-                waypoint_dirty |= ImGui::DragFloat("##time_from_last", &time_from_last, 0.01f, 0.0f, std::numeric_limits<float>::max());
-                waypoint_record_object |= ImGui::IsItemActivated();
-
-                ImGui::TableNextColumn();
 
                 if (render_transform_inspector(transform_ls, trajectory->can_translate_waypoint(index), trajectory->can_rotate_waypoint(index), trajectory->can_scale_waypoint(index), false))
                 {
@@ -206,8 +222,8 @@ namespace sfg_trajectory_planner::app::editor
                                 constraints |= constraint;
                             }
                             waypoint_dirty = true;
-                            waypoint_record_object |= ImGui::IsItemActivated();
                         }
+                        waypoint_record_object |= ImGui::IsItemActivated();
                     }
                     ImGui::EndPopup();
                 }
@@ -219,7 +235,6 @@ namespace sfg_trajectory_planner::app::editor
 
                 if (waypoint_dirty)
                 {
-                    trajectory->set_waypoint_time_from_last(index, time_from_last);
                     trajectory->set_waypoint_constraints(index, constraints);
 
                     if (remove_waypoint)
@@ -248,6 +263,8 @@ namespace sfg_trajectory_planner::app::editor
         {
             trajectory->set_action_name(action_name);
             trajectory->set_frame_id(frame_id);
+            trajectory->set_interpolate_waypoints(interpolate_waypoints);
+            trajectory->set_interpolation_spacing(interpolation_spacing);
             trajectory->set_color(color);
 
             if (add_waypoint)

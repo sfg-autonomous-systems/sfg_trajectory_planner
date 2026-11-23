@@ -16,6 +16,8 @@ find_package(ament_index_cpp CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(magic_enum CONFIG REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(nav2_msgs REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
@@ -81,6 +83,8 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   "${PROJECT_SOURCE_DIR}/third_party/stduuid/include"
   DEPENDENCIES
   ament_index_cpp::ament_index_cpp
+  nav_msgs::nav_msgs
+  nav2_msgs::nav2_msgs
   rclcpp::rclcpp
   rclcpp_action::rclcpp_action
   rclcpp_components::component
