@@ -25,6 +25,9 @@ namespace sfg_trajectory_planner::app::editor
     static constexpr auto s_modify_waypoint_constraints_popup_id = "modify_waypoint_constraints_popup";
     static constexpr auto s_modify_waypoint_constraints_button_text = "C";
 
+    static constexpr auto s_success_color = ImVec4(0.0f, 1.0f, 0.0f, 1.0f);
+    static constexpr auto s_error_color = ImVec4(1.0f, 0.0f, 0.0f, 1.0f);
+
     TrajectoryEditor::TrajectoryEditor(engine::editor::EditorContext &editor_context) : SceneObjectEditor(editor_context)
     {
     }
@@ -87,10 +90,7 @@ namespace sfg_trajectory_planner::app::editor
             return;
         }
 
-        if (ImGui::Button("Follow Trajectory", ImVec2(-1.0f, 0.0f)))
-        {
-            target()->follow_trajectory();
-        }
+        render_follow_status_inspector();
 
         auto trajectory = target();
         auto dirty = false;
@@ -271,6 +271,83 @@ namespace sfg_trajectory_planner::app::editor
             {
                 trajectory->add_waypoint();
             }
+        }
+    }
+
+    void TrajectoryEditor::render_follow_status_inspector()
+    {
+        using State = core::Trajectory::FollowStatus::State;
+
+        auto trajectory = target();
+        const auto follow_status = trajectory->get_follow_status();
+        auto is_active = follow_status.m_state == State::Sending || follow_status.m_state == State::Following || follow_status.m_state == State::Canceling;
+
+        auto state_color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        std::string state_text = magic_enum::enum_name(follow_status.m_state).data();
+        std::string detail_text;
+
+        switch (follow_status.m_state)
+        {
+            case State::Idle:
+                state_color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                detail_text = "Ready to follow a trajectory.";
+                break;
+            case State::Sending:
+                detail_text = "Waiting for the action server...";
+                break;
+            case State::Following:
+                detail_text = follow_status.m_remaining_distance > 0.0f
+                                  ? fmt::format("{:.2f}m remaining", follow_status.m_remaining_distance)
+                                  : "Waiting for feedback...";
+                break;
+            case State::Canceling:
+                detail_text = fmt::format("{:.2f}m remaining", follow_status.m_remaining_distance);
+                break;
+            case State::Succeeded:
+                state_color = s_success_color;
+                detail_text = "The robot reached the goal.";
+                break;
+            case State::Canceled:
+                state_color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                detail_text = "The goal was canceled.";
+                break;
+            case State::Failed:
+                state_color = s_error_color;
+                detail_text = follow_status.m_error;
+                break;
+        }
+
+        // The box always has room for exactly two rows, so that the fields below it never move.
+        const float height = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y;
+
+        if (ImGui::BeginChild("follow_status", ImVec2(0.0f, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+        {
+            ImGui::Text("State:  ");
+            ImGui::SameLine();
+            ImGui::TextColored(state_color, "%s", state_text.c_str());
+
+            ImGui::Text("Details:");
+            ImGui::SameLine();
+            auto is_cut_off = ImGui::CalcTextSize(detail_text.c_str()).x > ImGui::GetContentRegionAvail().x;
+            ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s", detail_text.c_str());
+
+            if (is_cut_off)
+            {
+                ImGui::SetItemTooltip("%s", detail_text.c_str());
+            }
+        }
+        ImGui::EndChild();
+
+        if (is_active)
+        {
+            if (ImGui::Button("Cancel", ImVec2(-1.0f, 0.0f)))
+            {
+                trajectory->cancel_follow_trajectory();
+            }
+        }
+        else if (ImGui::Button("Follow Trajectory", ImVec2(-1.0f, 0.0f)))
+        {
+            trajectory->follow_trajectory();
         }
     }
 }

@@ -17,6 +17,8 @@ namespace sfg_trajectory_planner::app::editor
         void render_inspector() override;
 
     private:
+        void render_follow_status_inspector();
+
         size_t m_selected_waypoint_index = std::numeric_limits<size_t>::max();
     };
 }

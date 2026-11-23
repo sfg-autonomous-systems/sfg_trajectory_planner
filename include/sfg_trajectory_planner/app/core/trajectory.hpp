@@ -18,6 +18,26 @@ namespace sfg_trajectory_planner::app::core
     class Trajectory : public engine::core::SceneObject
     {
     public:
+        struct FollowStatus
+        {
+        public:
+            enum class State
+            {
+                Idle,
+                Sending,
+                Following,
+                Canceling,
+                Succeeded,
+                Canceled,
+                Failed
+            };
+
+            State m_state = State::Idle;
+            float m_remaining_distance = 0.0f;
+            // The reason for the failure. It is empty unless 'm_state' is 'Failed'.
+            std::string m_error = "";
+        };
+
         static constexpr auto s_min_interpolation_spacing = 0.01f;
 
         Trajectory(engine::core::SceneObject::ConstructionKey key, const engine::core::Scene &scene, uuids::uuid uuid, const engine::core::assets::AssetLocator &asset_locator, rclcpp::Node *node);
@@ -31,6 +51,7 @@ namespace sfg_trajectory_planner::app::core
         float get_interpolation_spacing() const;
         glm::vec3 get_color() const;
         size_t get_waypoint_count() const;
+        FollowStatus get_follow_status() const;
 
         void set_action_name(std::string action_name);
         void set_frame_id(std::string frame_id);
@@ -57,6 +78,7 @@ namespace sfg_trajectory_planner::app::core
         bool can_scale_waypoint(size_t index) const;
 
         void follow_trajectory();
+        void cancel_follow_trajectory();
 
     private:
         void create_follow_trajectory_client();
@@ -69,10 +91,12 @@ namespace sfg_trajectory_planner::app::core
         glm::vec3 m_color = {0.0f, 1.0f, 0.0f};
         std::vector<Waypoint> m_waypoints;
 
-        std::string m_follow_trajectory_status;
-        std::mutex m_mutex;
+        FollowStatus m_follow_status;
+        // The action client's callbacks may run on another thread, so 'm_mutex' guards the status and the goal handle.
+        mutable std::mutex m_mutex;
 
-        rclcpp_action::Client<nav2_msgs::action::FollowPath>::SharedPtr m_follow_trajectory_client;
+        rclcpp_action::Client<nav2_msgs::action::FollowPath>::SharedPtr m_client;
+        rclcpp_action::Client<nav2_msgs::action::FollowPath>::GoalHandle::SharedPtr m_goal_handle;
         rclcpp::Node *m_node;
     };
 }

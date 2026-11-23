@@ -115,6 +115,12 @@ namespace sfg_trajectory_planner::app::core
         return m_waypoints.size();
     }
 
+    Trajectory::FollowStatus Trajectory::get_follow_status() const
+    {
+        std::lock_guard lock(m_mutex);
+        return m_follow_status;
+    }
+
     void Trajectory::set_action_name(std::string action_name)
     {
         // ToDo: Validate action name.
@@ -260,24 +266,24 @@ namespace sfg_trajectory_planner::app::core
         if (m_waypoints.size() == 0)
         {
             std::lock_guard lock(m_mutex);
-            m_follow_trajectory_status = "Cannot follow an empty trajectory.";
-            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_trajectory_status.c_str());
+            m_follow_status = {FollowStatus::State::Failed, 0.0f, "Cannot follow an empty trajectory."};
+            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_status.m_error.c_str());
             return;
         }
 
-        if (!m_follow_trajectory_client)
+        if (!m_client)
         {
             std::lock_guard lock(m_mutex);
-            m_follow_trajectory_status = "Action client is not initialized. Cannot follow trajectory.";
-            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_trajectory_status.c_str());
+            m_follow_status = {FollowStatus::State::Failed, 0.0f, "Action client is not initialized. Cannot follow trajectory."};
+            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_status.m_error.c_str());
             return;
         }
 
-        if (!m_follow_trajectory_client->action_server_is_ready())
+        if (!m_client->action_server_is_ready())
         {
             std::lock_guard lock(m_mutex);
-            m_follow_trajectory_status = fmt::format("Action server '{}' is not ready.", m_action_name);
-            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_trajectory_status.c_str());
+            m_follow_status = {FollowStatus::State::Failed, 0.0f, fmt::format("Action server '{}' is not ready.", m_action_name)};
+            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_status.m_error.c_str());
             return;
         }
 
@@ -344,57 +350,106 @@ namespace sfg_trajectory_planner::app::core
 
             if (goal_handle)
             {
-                m_follow_trajectory_status = "FollowPath goal accepted.";
+                m_goal_handle = goal_handle;
+                m_follow_status.m_state = FollowStatus::State::Following;
             }
             else
             {
-                m_follow_trajectory_status = "FollowPath goal rejected.";
-                RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_trajectory_status.c_str());
+                m_follow_status = {FollowStatus::State::Failed, 0.0f, "The action server rejected the goal."};
+                RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_status.m_error.c_str());
             }
         };
 
         send_goal_options.feedback_callback = [this](rclcpp_action::Client<nav2_msgs::action::FollowPath>::GoalHandle::SharedPtr, const std::shared_ptr<const nav2_msgs::action::FollowPath::Feedback> feedback)
         {
             std::lock_guard lock(m_mutex);
-            m_follow_trajectory_status = fmt::format("Following path: {:.2f} m remaining", feedback->distance_to_goal);
+            // The state is left alone, because feedback still arrives while the goal is being canceled.
+            m_follow_status.m_remaining_distance = feedback->distance_to_goal;
         };
 
         send_goal_options.result_callback = [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::FollowPath>::WrappedResult &result)
         {
             std::lock_guard lock(m_mutex);
+            m_goal_handle.reset();
 
-            if (result.result)
+            switch (result.code)
             {
-                m_follow_trajectory_status = "FollowPath finished.";
+                case rclcpp_action::ResultCode::SUCCEEDED:
+                    m_follow_status = {FollowStatus::State::Succeeded};
+                    break;
+                case rclcpp_action::ResultCode::CANCELED:
+                    m_follow_status = {FollowStatus::State::Canceled};
+                    break;
+                default:
+                    m_follow_status = {FollowStatus::State::Failed, 0.0f, "The action server aborted the goal."};
 
-                if (!result.result->error_msg.empty())
-                {
-                    RCLCPP_ERROR(m_node->get_logger(), "%s", result.result->error_msg.c_str());
-                }
-            }
-            else
-            {
-                m_follow_trajectory_status = "FollowPath finished without a result.";
+                    if (result.result && !result.result->error_msg.empty())
+                    {
+                        m_follow_status.m_error = result.result->error_msg;
+                    }
+                    RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_status.m_error.c_str());
+                    break;
             }
         };
 
         {
             std::lock_guard lock(m_mutex);
-            m_follow_trajectory_status = "Sending FollowPath goal...";
+            m_follow_status = {FollowStatus::State::Sending};
         }
-        m_follow_trajectory_client->async_send_goal(action, send_goal_options);
+        m_client->async_send_goal(action, send_goal_options);
+    }
+
+    void Trajectory::cancel_follow_trajectory()
+    {
+        rclcpp_action::Client<nav2_msgs::action::FollowPath>::GoalHandle::SharedPtr goal_handle;
+
+        {
+            std::lock_guard lock(m_mutex);
+
+            if (!m_goal_handle)
+            {
+                return;
+            }
+
+            // Without an action server, there won't be a result, so we have to give up on the goal ourselves.
+            if (!m_client->action_server_is_ready())
+            {
+                m_goal_handle.reset();
+                m_follow_status = {FollowStatus::State::Failed, 0.0f, "Lost the connection to the action server."};
+                return;
+            }
+            goal_handle = m_goal_handle;
+            m_follow_status.m_state = FollowStatus::State::Canceling;
+        }
+
+        try
+        {
+            // We must not hold 'm_mutex' here, because the client holds its own lock while it calls our feedback callback.
+            m_client->async_cancel_goal(goal_handle);
+        }
+        catch (const rclcpp_action::exceptions::UnknownGoalHandleError &)
+        {
+            // The goal has just finished, so the result callback has already updated the status.
+        }
     }
 
     void Trajectory::create_follow_trajectory_client()
     {
+        {
+            // The new client doesn't know about the goals of the old one.
+            std::lock_guard lock(m_mutex);
+            m_goal_handle.reset();
+            m_follow_status = {};
+        }
+
         try
         {
-            m_follow_trajectory_client = rclcpp_action::create_client<nav2_msgs::action::FollowPath>(m_node, m_action_name);
+            m_client = rclcpp_action::create_client<nav2_msgs::action::FollowPath>(m_node, m_action_name);
         }
         catch (const rclcpp::exceptions::InvalidTopicNameError &exception)
         {
             RCLCPP_ERROR(m_node->get_logger(), "Failed to create follow trajectory client: %s", exception.what());
-            m_follow_trajectory_client = nullptr;
+            m_client = nullptr;
         }
     }
 
