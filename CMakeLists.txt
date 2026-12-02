@@ -117,7 +117,7 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   rclcpp::rclcpp
   rclcpp_action::rclcpp_action
   rclcpp_components::component
-  ${sfg_agent_msgs_TARGETS}
+  sfg_agent_msgs::sfg_agent_msgs
   sfg_imgui_vendor::sfg_imgui_vendor
   sfg_utils::sfg_utils
   PRIVATE
