@@ -1,5 +1,6 @@
 #include "sfg_trajectory_planner/engine/core/gfx/renderer.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <glm/gtc/type_ptr.hpp>
 #include <SDL3/SDL.h>

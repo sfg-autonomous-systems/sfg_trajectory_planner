@@ -14,6 +14,7 @@ cmake_policy(SET CMP0079 NEW)
 find_package(ament_cmake REQUIRED)
 find_package(ament_index_cpp CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
+find_package(glm CONFIG REQUIRED)
 find_package(magic_enum CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -25,42 +26,6 @@ find_package(sfg_utils REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 pkg_check_modules(UUID REQUIRED uuid)
-
-include(FetchContent)
-
-FetchContent_Declare(
-  imguizmo
-  GIT_REPOSITORY "https://github.com/CedricGuillemet/ImGuizmo.git"
-  GIT_TAG "master"
-  GIT_SHALLOW TRUE
-)
-FetchContent_Populate(imguizmo)
-
-FetchContent_Declare(
-  stb
-  GIT_REPOSITORY "https://github.com/nothings/stb.git"
-  GIT_TAG master
-  GIT_SHALLOW TRUE
-)
-FetchContent_Populate(stb)
-
-FetchContent_Declare(
-  glm
-  GIT_REPOSITORY "https://github.com/g-truc/glm.git"
-  GIT_TAG 1.0.3
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(glm)
-
-FetchContent_Declare(
-  stduuid
-  GIT_REPOSITORY "https://github.com/mariusbancila/stduuid.git"
-  GIT_TAG v1.2.3
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(stduuid)
-target_compile_definitions(stduuid INTERFACE UUID_SYSTEM_GENERATOR)
-target_link_libraries(stduuid INTERFACE ${UUID_LIBRARIES})
 
 # ########################################################################################################
 # Add nodes and libraries.                                                                               #
@@ -111,7 +76,9 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   PRIVATE
   "${PROJECT_SOURCE_DIR}/third_party/glad/include"
   SYSTEM
-  "${stb_SOURCE_DIR}"
+  "${PROJECT_SOURCE_DIR}/third_party/stb"
+  "${PROJECT_SOURCE_DIR}/third_party/stduuid"
+  "${PROJECT_SOURCE_DIR}/third_party/stduuid/include"
   DEPENDENCIES
   ament_index_cpp::ament_index_cpp
   rclcpp::rclcpp
@@ -124,12 +91,15 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   fmt::fmt
   glm::glm
   magic_enum::magic_enum
-  stduuid
+  ${UUID_LIBRARIES}
   yaml-cpp
 )
 
 # Add GLM_SWIZZLE to the compile definitions of the trajectory_planner library to enable swizzling for glm vector types.
 target_compile_definitions(${target_name} PRIVATE GLM_FORCE_SWIZZLE GLM_ENABLE_EXPERIMENTAL)
+
+# Enable the libuuid based uuids::uuid_system_generator of stduuid.
+target_compile_definitions(${target_name} PRIVATE UUID_SYSTEM_GENERATOR)
 
 # ########################################################################################################
 # Add other files/directories.                                                                           #
