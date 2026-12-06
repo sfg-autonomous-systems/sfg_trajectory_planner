@@ -280,8 +280,13 @@ namespace sfg_trajectory_planner::app::core
         trajectory.header.frame_id = m_frame_id;
         auto time_from_start = 0.0f;
 
-        for (size_t index = 0; index < m_waypoints.size(); index++, time_from_start += m_waypoints[index].m_time_from_last)
+        for (size_t index = 0; index < m_waypoints.size(); index++)
         {
+            if (index > 0)
+            {
+                time_from_start += m_waypoints[index].m_time_from_last;
+            }
+
             glm::mat4 waypoint_ws_matrix = ls_to_ws_matrix * m_waypoints[index].m_transform_ls.get_matrix();
             glm::vec3 waypoint_position_ws = glm::vec3(waypoint_ws_matrix[3]);
             glm::quat waypoint_rotation_ws = glm::quat_cast(waypoint_ws_matrix);
