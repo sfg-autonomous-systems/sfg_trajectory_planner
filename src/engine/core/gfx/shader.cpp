@@ -1,7 +1,5 @@
 #include "sfg_trajectory_planner/engine/core/gfx/shader.hpp"
 
-#include <algorithm>
-#include <array>
 #include <glm/gtc/type_ptr.hpp>
 #include <sstream>
 #include <stdexcept>

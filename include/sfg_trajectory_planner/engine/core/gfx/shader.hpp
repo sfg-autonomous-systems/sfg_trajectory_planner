@@ -3,7 +3,6 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <string>
-#include <unordered_map>
 
 #include "sfg_trajectory_planner/engine/core/gfx/bindable.hpp"
 
