@@ -4,8 +4,8 @@ This software incorporates third-party software components. The following sectio
 
 ## [Glad](https://github.com/Dav1dde/glad)
 
-* **Author:** David Herberth, The Khronos Group Inc.
-* **License:** MIT and Apache 2.0
+* **Author:** David Herberth; The Khronos Group Inc.
+* **License:** MIT and Apache-2.0
 * **Version:** 0.1.36
 * **Affected Directories/Files:**
     * [`glad/`](third_party/glad/)
@@ -180,7 +180,7 @@ The EGL Specification and various headers:
     FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
     OTHER DEALINGS IN THE FONT SOFTWARE.
 
-## [`stb`](https://github.com/nothings/stb)
+## [stb](https://github.com/nothings/stb)
 
 * **Author:** Sean Barrett
 * **License:** MIT
@@ -212,7 +212,7 @@ The EGL Specification and various headers:
     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## [`stduuid`](https://github.com/mariusbancila/stduuid)
+## [stduuid](https://github.com/mariusbancila/stduuid)
 
 * **Author:** Marius Bancila; Microsoft Corporation
 * **License:** MIT
@@ -222,7 +222,7 @@ The EGL Specification and various headers:
 
 ### License Notice
 
-The `stduuid` source code:
+The stduuid source code:
 
     The MIT License (MIT)
 
