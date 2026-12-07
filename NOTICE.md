@@ -180,7 +180,7 @@ The EGL Specification and various headers:
     FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
     OTHER DEALINGS IN THE FONT SOFTWARE.
 
-## [stb](https://github.com/nothings/stb)
+## [`stb`](https://github.com/nothings/stb)
 
 * **Author:** Sean Barrett
 * **License:** MIT
@@ -212,17 +212,17 @@ The EGL Specification and various headers:
     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## [stduuid](https://github.com/mariusbancila/stduuid)
+## [`stduuid`](https://github.com/mariusbancila/stduuid)
 
-* **Author:** Marius Bancila; bundled GSL headers by Microsoft Corporation
+* **Author:** Marius Bancila; Microsoft Corporation
 * **License:** MIT
 * **Version:** 1.2.3
 * **Affected Directories/Files:**
-    * [`stduuid/`](third_party/stduuid/): `include/uuid.h` and the bundled GSL headers it needs in C++17 mode.
+    * [`stduuid/`](third_party/stduuid/)
 
 ### License Notice
 
-The stduuid source code:
+The `stduuid` source code:
 
     The MIT License (MIT)
 
@@ -244,7 +244,6 @@ The stduuid source code:
     COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
     IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
 
 The bundled GSL headers:
 
