@@ -11,6 +11,7 @@
 
   <depend>ament_index_cpp</depend>
   <depend>fmt</depend>
+  <depend>libglm-dev</depend>
   <depend>magic_enum</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_action</depend>

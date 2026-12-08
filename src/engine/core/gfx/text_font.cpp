@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <vector>
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <stb_truetype.h>
 
