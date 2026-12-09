@@ -20,6 +20,8 @@
   <depend>sfg_agent_msgs</depend>
   <depend>sfg_imgui_vendor</depend>
   <depend>sfg_utils</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
   <depend>uuid</depend>
   <depend>yaml-cpp</depend>
 

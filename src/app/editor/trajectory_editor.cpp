@@ -111,13 +111,13 @@ namespace sfg_trajectory_planner::app::editor
         auto record_object = false;
         auto add_waypoint = false;
         auto action_name = trajectory->get_action_name();
-        auto frame_id = trajectory->get_frame_id();
+        auto robot_frame_id = trajectory->get_robot_frame_id();
         auto color = trajectory->get_color();
 
         dirty |= ImGui::InputText("Action Name", &action_name, ImGuiInputTextFlags_EnterReturnsTrue);
         record_object |= ImGui::IsItemActivated();
 
-        dirty |= ImGui::InputText("Frame ID", &frame_id, ImGuiInputTextFlags_EnterReturnsTrue);
+        dirty |= ImGui::InputText("Frame ID", &robot_frame_id, ImGuiInputTextFlags_EnterReturnsTrue);
         record_object |= ImGui::IsItemActivated();
 
         dirty |= ImGui::ColorEdit3("Color", glm::value_ptr(color));
@@ -255,7 +255,7 @@ namespace sfg_trajectory_planner::app::editor
         if (dirty)
         {
             trajectory->set_action_name(action_name);
-            trajectory->set_frame_id(frame_id);
+            trajectory->set_robot_frame_id(robot_frame_id);
             trajectory->set_color(color);
 
             if (add_waypoint)

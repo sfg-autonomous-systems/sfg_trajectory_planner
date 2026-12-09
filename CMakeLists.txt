@@ -24,6 +24,8 @@ find_package(rclcpp_components REQUIRED)
 find_package(sfg_agent_msgs REQUIRED)
 find_package(sfg_imgui_vendor REQUIRED)
 find_package(sfg_utils REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 pkg_check_modules(UUID REQUIRED uuid)
@@ -123,6 +125,8 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   ${nav2_msgs_TARGETS}
   sfg_imgui_vendor::sfg_imgui_vendor
   sfg_utils::sfg_utils
+  tf2::tf2
+  tf2_ros::tf2_ros
   PRIVATE
   fmt::fmt
   glm::glm

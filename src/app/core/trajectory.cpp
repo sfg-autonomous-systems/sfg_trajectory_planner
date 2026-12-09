@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <fmt/format.h>
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <imgui/imgui.h>
 #include <imgui/misc/cpp/imgui_stdlib.h>
 #include <nav_msgs/msg/path.hpp>
+#include <tf2/exceptions.hpp>
 
 #include "sfg_trajectory_planner/engine/core/gfx/camera.hpp"
 #include "sfg_trajectory_planner/engine/core/gfx/renderer.hpp"
@@ -14,6 +16,7 @@
 #include "sfg_trajectory_planner/engine/core/scene.hpp"
 #include "sfg_trajectory_planner/engine/core/serialization/abstract_serializer.hpp"
 #include "sfg_trajectory_planner/engine/editor/selection_context.hpp"
+#include "sfg_utils/fqn/ros_fqn_builder.hpp"
 
 namespace sfg_trajectory_planner::app::core
 {
@@ -26,6 +29,12 @@ namespace sfg_trajectory_planner::app::core
         : SceneObject(key, scene, uuid),
           m_node(node)
     {
+        using namespace sfg_utils::fqn;
+        m_path_publisher = m_node->create_publisher<nav_msgs::msg::Path>(
+            RosFqnBuilder().scope(Scope::Global).resource(Resource::Custom, "trajectory_path").build(),
+            10);
+        m_tf_buffer = std::make_unique<tf2_ros::Buffer>(node->get_clock());
+        m_tf_listener = std::make_unique<tf2_ros::TransformListener>(*m_tf_buffer, node, true);
         create_follow_trajectory_client();
     }
 
@@ -34,7 +43,7 @@ namespace sfg_trajectory_planner::app::core
         SceneObject::serialize(serializer);
 
         serializer->serialize("action_name", m_action_name);
-        serializer->serialize("frame_id", m_frame_id);
+        serializer->serialize("frame_id", m_robot_frame_id);
         serializer->serialize("color", std::vector<float>{m_color.r, m_color.g, m_color.b});
         serializer->begin_sequence("waypoints", engine::core::serialization::AbstractSerializer::Mode::Write);
 
@@ -51,7 +60,13 @@ namespace sfg_trajectory_planner::app::core
         SceneObject::deserialize(serializer);
 
         set_action_name(serializer->deserialize<std::string>("action_name"));
-        m_frame_id = serializer->deserialize<std::string>("frame_id");
+        auto frame_id = serializer->deserialize<std::string>("frame_id");
+
+        if (frame_id != "map")
+        {
+            m_robot_frame_id = std::move(frame_id);
+        }
+
         auto color = serializer->deserialize<std::vector<float>>("color");
         m_color = glm::vec3(color[0], color[1], color[2]);
 
@@ -102,9 +117,9 @@ namespace sfg_trajectory_planner::app::core
         return m_action_name;
     }
 
-    const std::string &Trajectory::get_frame_id() const
+    const std::string &Trajectory::get_robot_frame_id() const
     {
-        return m_frame_id;
+        return m_robot_frame_id;
     }
 
     glm::vec3 Trajectory::get_color() const
@@ -128,10 +143,9 @@ namespace sfg_trajectory_planner::app::core
         create_follow_trajectory_client();
     }
 
-    void Trajectory::set_frame_id(std::string frame_id)
+    void Trajectory::set_robot_frame_id(std::string robot_frame_id)
     {
-        // ToDo: Validate frame ID.
-        m_frame_id = std::move(frame_id);
+        m_robot_frame_id = std::move(robot_frame_id);
     }
 
     void Trajectory::set_color(glm::vec3 color)
@@ -299,74 +313,101 @@ namespace sfg_trajectory_planner::app::core
         if (!m_follow_trajectory_client->action_server_is_ready())
         {
             std::lock_guard lock(m_follow_trajectory_mutex);
-            m_follow_trajectory_status = std::string("Action server '%s' is not ready.", m_action_name.c_str());
+            m_follow_trajectory_status = fmt::format("Action server '{}' is not ready.", m_action_name);
             RCLCPP_ERROR(m_node->get_logger(), "Action server '%s' is not ready.", m_action_name.c_str());
             return;
         }
 
+        // Look up the robot's current pose so that the path starts where the robot is.
+        geometry_msgs::msg::TransformStamped map_to_base_link_transform;
+
+        try
+        {
+            map_to_base_link_transform = m_tf_buffer->lookupTransform(m_map_frame_id, m_robot_frame_id, tf2::TimePointZero, std::chrono::milliseconds(50));
+        }
+        catch (const tf2::TransformException &exception)
+        {
+            std::lock_guard lock(m_follow_trajectory_mutex);
+            m_follow_trajectory_status = fmt::format("Cannot look up robot pose '{}' -> '{}': {}", m_map_frame_id, m_robot_frame_id, exception.what());
+            RCLCPP_ERROR(m_node->get_logger(), "%s", m_follow_trajectory_status.c_str());
+            return;
+        }
+
+        struct PathPoint
+        {
+            glm::vec3 position;
+            float yaw;
+        };
+
+        std::vector<PathPoint> points;
+        points.reserve(m_waypoints.size() + 1);
+
+        {
+            const auto &t = map_to_base_link_transform.transform.translation;
+            const auto &q = map_to_base_link_transform.transform.rotation;
+            const float robot_yaw = static_cast<float>(std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)));
+            points.push_back({glm::vec3(t.x, t.y, t.z), robot_yaw});
+        }
+
         auto ls_to_ws_matrix = get_ls_to_ws_matrix();
+
+        for (const auto &waypoint : m_waypoints)
+        {
+            const glm::mat4 waypoint_ws_matrix = ls_to_ws_matrix * waypoint.m_transform_ls.get_matrix();
+            // Normalize the forward vector to ensure correct yaw calculation
+            const glm::vec3 waypoint_forward = glm::normalize(glm::vec3(waypoint_ws_matrix[0]));
+            points.push_back({glm::vec3(waypoint_ws_matrix[3]), std::atan2(waypoint_forward.y, waypoint_forward.x)});
+        }
 
         auto action = nav2_msgs::action::FollowPath::Goal();
         action.controller_id = "FollowPath";
         auto &path = action.path;
-        path.header.frame_id = "map";
+        path.header.frame_id = m_map_frame_id;
 
-        for (size_t index = 0; index < m_waypoints.size(); index++)
+        geometry_msgs::msg::PoseStamped start_pose;
+        start_pose.header.frame_id = m_map_frame_id;
+        start_pose.pose.position.x = points.front().position.x;
+        start_pose.pose.position.y = points.front().position.y;
+        start_pose.pose.orientation.z = std::sin(points.front().yaw * 0.5f);
+        start_pose.pose.orientation.w = std::cos(points.front().yaw * 0.5f);
+        path.poses.push_back(start_pose);
+
+        for (size_t index = 1; index < points.size(); index++)
         {
-            glm::mat4 waypoint_ws_matrix = ls_to_ws_matrix * m_waypoints[index].m_transform_ls.get_matrix();
-            glm::vec3 waypoint_position = glm::vec3(waypoint_ws_matrix[3]);
-            // Normalize the forward vector to ensure correct yaw calculation
-            const glm::vec3 waypoint_forward = glm::normalize(glm::vec3(waypoint_ws_matrix[0]));
-            const float curr_yaw = std::atan2(waypoint_forward.y, waypoint_forward.x);
-
-            if (index == 0)
-            {
-                geometry_msgs::msg::PoseStamped pose;
-                pose.header.frame_id = "map";
-                pose.pose.position.x = waypoint_position.x;
-                pose.pose.position.y = waypoint_position.y;
-                pose.pose.orientation.w = std::cos(curr_yaw * 0.5f);
-                pose.pose.orientation.z = std::sin(curr_yaw * 0.5f);
-                path.poses.push_back(pose);
-                continue;
-            }
-
-            glm::mat4 last_waypoint_ws_matrix = ls_to_ws_matrix * m_waypoints[index - 1].m_transform_ls.get_matrix();
-            glm::vec3 last_waypoint_position = glm::vec3(last_waypoint_ws_matrix[3]);
-            // Normalize the forward vector to ensure correct yaw calculation
-            const glm::vec3 last_waypoint_forward = glm::normalize(glm::vec3(last_waypoint_ws_matrix[0]));
-            const float last_yaw = std::atan2(last_waypoint_forward.y, last_waypoint_forward.x);
-            const float distance = glm::length(waypoint_position - last_waypoint_position);
+            const auto &last = points[index - 1];
+            const auto &curr = points[index];
+            const float distance = glm::length(glm::vec2(curr.position) - glm::vec2(last.position));
 
             if (distance < 1e-4f)
             {
                 continue;
             }
 
-            const float delta_yaw = std::atan2(std::sin(curr_yaw - last_yaw), std::cos(curr_yaw - last_yaw));
+            const float delta_yaw = std::atan2(std::sin(curr.yaw - last.yaw), std::cos(curr.yaw - last.yaw));
             const size_t step_count = std::max<size_t>(1, static_cast<size_t>(std::ceil(distance / m_path_spacing)));
 
             for (size_t step = 1; step <= step_count; step++)
             {
                 const float step_amount = static_cast<float>(step) / static_cast<float>(step_count);
-                const glm::vec3 interpolated_pos = glm::mix(last_waypoint_position, waypoint_position, step_amount);
-                const float interpolated_yaw = last_yaw + delta_yaw * step_amount;
+                auto position = glm::mix(last.position, curr.position, step_amount);
+                auto yaw = last.yaw + delta_yaw * step_amount;
 
                 geometry_msgs::msg::PoseStamped pose;
-                pose.header.frame_id = "map";
-                pose.pose.position.x = interpolated_pos.x;
-                pose.pose.position.y = interpolated_pos.y;
-                pose.pose.orientation.z = std::sin(interpolated_yaw * 0.5f);
-                pose.pose.orientation.w = std::cos(interpolated_yaw * 0.5f);
+                pose.header.frame_id = m_map_frame_id;
+                pose.pose.position.x = position.x;
+                pose.pose.position.y = position.y;
+                pose.pose.orientation.z = std::sin(yaw * 0.5f);
+                pose.pose.orientation.w = std::cos(yaw * 0.5f);
                 path.poses.push_back(pose);
             }
         }
+
+        m_path_publisher->publish(path);
 
         auto send_goal_options = rclcpp_action::Client<nav2_msgs::action::FollowPath>::SendGoalOptions();
 
         send_goal_options.goal_response_callback = [this](rclcpp_action::Client<nav2_msgs::action::FollowPath>::GoalHandle::SharedPtr goal_handle)
         {
-            auto self = shared_from_this();
             std::lock_guard lock(m_follow_trajectory_mutex);
 
             if (goal_handle)
@@ -383,14 +424,12 @@ namespace sfg_trajectory_planner::app::core
 
         send_goal_options.feedback_callback = [this](rclcpp_action::Client<nav2_msgs::action::FollowPath>::GoalHandle::SharedPtr, const std::shared_ptr<const nav2_msgs::action::FollowPath::Feedback> feedback)
         {
-            auto self = shared_from_this();
             std::lock_guard lock(m_follow_trajectory_mutex);
-            m_follow_trajectory_status = "Following path: %.2f m remaining", feedback->distance_to_goal;
+            m_follow_trajectory_status = fmt::format("Following path: {:.2f} m remaining", feedback->distance_to_goal);
         };
 
         send_goal_options.result_callback = [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::FollowPath>::WrappedResult &result)
         {
-            auto self = shared_from_this();
             std::lock_guard lock(m_follow_trajectory_mutex);
             m_follow_trajectory_goal_handle.reset();
 
