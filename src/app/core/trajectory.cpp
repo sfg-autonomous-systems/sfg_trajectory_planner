@@ -83,6 +83,11 @@ namespace sfg_trajectory_planner::app::core
                 glm::vec3(ls_to_ws_matrix * glm::vec4(m_waypoints[index].m_transform_ls.get_translation(), 1.0f)),
                 m_color);
         }
+
+        for (const auto &waypoint : m_waypoints)
+        {
+            renderer.add_dot(ls_to_ws_matrix, waypoint.m_transform_ls.get_translation(), 6.0f, m_color);
+        }
     }
 
     const std::string &Trajectory::get_action_name() const

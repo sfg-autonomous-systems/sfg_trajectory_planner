@@ -20,6 +20,16 @@ namespace sfg_trajectory_planner::engine::core::gfx
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), (void *)offsetof(LineVertex, m_color));
     }
 
+    void Renderer::DotVertex::set_vertex_attributes()
+    {
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(DotVertex), (void *)offsetof(DotVertex, m_position));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(DotVertex), (void *)offsetof(DotVertex, m_radius));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(DotVertex), (void *)offsetof(DotVertex, m_color));
+    }
+
     void Renderer::TextVertex::set_vertex_attributes()
     {
         glEnableVertexAttribArray(0);
@@ -33,6 +43,7 @@ namespace sfg_trajectory_planner::engine::core::gfx
     Renderer::Renderer(
         const Camera &camera,
         std::shared_ptr<Material> line_material,
+        std::shared_ptr<Material> dot_material,
         std::shared_ptr<Material> text_material,
         std::shared_ptr<TextFont> text_font,
         glm::vec3 clear_color)
@@ -40,6 +51,8 @@ namespace sfg_trajectory_planner::engine::core::gfx
           m_framebuffer(clear_color, m_camera.get_cs_to_ss_vector().zw()),
           m_line_mesh(GL_LINES),
           m_line_material(line_material),
+          m_dot_mesh(GL_POINTS),
+          m_dot_material(dot_material),
           m_text_mesh(GL_TRIANGLES),
           m_text_material(text_material),
           m_text_font(text_font)
@@ -62,6 +75,16 @@ namespace sfg_trajectory_planner::engine::core::gfx
     {
         m_line_mesh.add_vertices({{ls_to_ws_matrix * glm::vec4(start_ls, 1.0f), color}});
         m_line_mesh.add_vertices({{ls_to_ws_matrix * glm::vec4(end_ls, 1.0f), color}});
+    }
+
+    void Renderer::add_dot(glm::vec3 position_ws, float radius_ss, glm::vec3 color)
+    {
+        add_dot(glm::mat4(1.0f), position_ws, radius_ss, color);
+    }
+
+    void Renderer::add_dot(const glm::mat4 &ls_to_ws_matrix, glm::vec3 position_ls, float radius_ss, glm::vec3 color)
+    {
+        m_dot_mesh.add_vertices({{ls_to_ws_matrix * glm::vec4(position_ls, 1.0f), radius_ss, color}});
     }
 
     void Renderer::add_renderable(const glm::mat4 &ls_to_ws_matrix, IRenderable *renderable, Material *material)
@@ -233,6 +256,20 @@ namespace sfg_trajectory_planner::engine::core::gfx
             m_line_mesh.render();
             m_line_material->unbind();
             m_line_mesh.clear();
+        }
+
+        // Render dots.
+        if (!m_dot_mesh.empty())
+        {
+            m_dot_material->set_uniform("u_WsToCsMatrix", ws_to_cs_matrix);
+            m_dot_material->bind();
+
+            // Allow the vertex shader to set the size of the dots.
+            glEnable(GL_PROGRAM_POINT_SIZE);
+            m_dot_mesh.render();
+            glDisable(GL_PROGRAM_POINT_SIZE);
+            m_dot_material->unbind();
+            m_dot_mesh.clear();
         }
 
         // Render renderables.

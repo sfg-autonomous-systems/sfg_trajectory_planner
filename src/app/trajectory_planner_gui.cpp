@@ -32,6 +32,7 @@ namespace sfg_trajectory_planner::app
           m_scene(m_scene_object_factory),
           m_renderer(m_camera,
                      m_asset_locator.load_asset<engine::core::gfx::Material>(std::filesystem::path("materials/line.mat")),
+                     m_asset_locator.load_asset<engine::core::gfx::Material>(std::filesystem::path("materials/dot.mat")),
                      m_asset_locator.load_asset<engine::core::gfx::Material>(std::filesystem::path("materials/text.mat")),
                      m_asset_locator.load_asset<engine::core::gfx::TextFont>(std::filesystem::path("fonts/roboto_regular.ttf"), 64.0f),
                      {0.0f, 0.0f, 0.0f}),
