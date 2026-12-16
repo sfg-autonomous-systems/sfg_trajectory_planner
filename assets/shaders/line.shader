@@ -15,6 +15,7 @@ void main() {
 
 #pragma stage fragment
 in vec4 v_Color;
+
 out vec4 f_Color;
 
 void main() {

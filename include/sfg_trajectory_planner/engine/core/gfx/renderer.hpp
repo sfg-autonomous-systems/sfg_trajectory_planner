@@ -28,6 +28,7 @@ namespace sfg_trajectory_planner::engine::core::gfx
         Renderer(
             const Camera &camera,
             std::shared_ptr<Material> line_material,
+            std::shared_ptr<Material> dot_material,
             std::shared_ptr<Material> text_material,
             std::shared_ptr<TextFont> text_font,
             glm::vec3 clear_color = glm::vec3(0.0f, 0.0f, 0.0f));
@@ -36,6 +37,8 @@ namespace sfg_trajectory_planner::engine::core::gfx
 
         void add_line(glm::vec3 start_ws, glm::vec3 end_ws, glm::vec3 color);
         void add_line(const glm::mat4 &ls_to_ws_matrix, glm::vec3 start_ls, glm::vec3 end_ls, glm::vec3 color);
+        void add_dot(glm::vec3 position_ws, float radius_ss, glm::vec3 color);
+        void add_dot(const glm::mat4 &ls_to_ws_matrix, glm::vec3 position_ls, float radius_ss, glm::vec3 color);
         void add_renderable(const glm::mat4 &ls_to_ws_matrix, IRenderable *renderable, Material *material);
         void add_text(
             glm::vec3 position_ws,
@@ -63,6 +66,16 @@ namespace sfg_trajectory_planner::engine::core::gfx
             static void set_vertex_attributes();
 
             glm::vec3 m_position;
+            glm::vec3 m_color;
+        };
+
+        struct DotVertex
+        {
+        public:
+            static void set_vertex_attributes();
+
+            glm::vec3 m_position;
+            float m_radius;
             glm::vec3 m_color;
         };
 
@@ -97,6 +110,10 @@ namespace sfg_trajectory_planner::engine::core::gfx
         // Line related resources.
         Mesh<LineVertex> m_line_mesh;
         std::shared_ptr<Material> m_line_material;
+
+        // Dot related resources.
+        Mesh<DotVertex> m_dot_mesh;
+        std::shared_ptr<Material> m_dot_material;
 
         // Renderable related resources.
         std::vector<RenderRenderableRequest> m_render_renderable_requests;

@@ -11,12 +11,13 @@
 
   <depend>ament_index_cpp</depend>
   <depend>fmt</depend>
+  <depend>geometry_msgs</depend>
   <depend>libglm-dev</depend>
   <depend>magic_enum</depend>
+  <depend>nav2_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_action</depend>
   <depend>rclcpp_components</depend>
-  <depend>sfg_agent_msgs</depend>
   <depend>sfg_imgui_vendor</depend>
   <depend>sfg_utils</depend>
   <depend>uuid</depend>

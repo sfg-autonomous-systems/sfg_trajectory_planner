@@ -2,6 +2,8 @@
 
 #include <fstream>
 #include <sstream>
+// The comment processing of stb_include loops forever when a shader contains a division, so we disable it.
+#define STB_INCLUDE_NO_C_COMMENT_PROCESSING
 #define STB_INCLUDE_IMPLEMENTATION
 #define STB_INCLUDE_LINE_GLSL
 #include <stb_include.h>

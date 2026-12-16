@@ -14,13 +14,14 @@ cmake_policy(SET CMP0079 NEW)
 find_package(ament_cmake REQUIRED)
 find_package(ament_index_cpp CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
+find_package(geometry_msgs REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(magic_enum CONFIG REQUIRED)
+find_package(nav2_msgs REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(rclcpp_components REQUIRED)
-find_package(sfg_agent_msgs REQUIRED)
 find_package(sfg_imgui_vendor REQUIRED)
 find_package(sfg_utils REQUIRED)
 find_package(yaml-cpp REQUIRED)
@@ -80,18 +81,29 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   "${PROJECT_SOURCE_DIR}/third_party/stduuid"
   "${PROJECT_SOURCE_DIR}/third_party/stduuid/include"
   DEPENDENCIES
-  ament_index_cpp::ament_index_cpp
-  rclcpp::rclcpp
-  rclcpp_action::rclcpp_action
-  rclcpp_components::component
-  sfg_agent_msgs::sfg_agent_msgs
-  sfg_imgui_vendor::sfg_imgui_vendor
-  sfg_utils::sfg_utils
-  PRIVATE
-  fmt::fmt
+  PUBLIC
   glm::glm
   magic_enum::magic_enum
+  nav2_msgs::nav2_msgs
+  rclcpp::rclcpp
+  rclcpp_action::rclcpp_action
+  sfg_imgui_vendor::sfg_imgui_vendor
+  sfg_utils::sfg_utils
+  yaml-cpp::yaml-cpp
+  PRIVATE
+  ament_index_cpp::ament_index_cpp
+  fmt::fmt
+  geometry_msgs::geometry_msgs
+  rclcpp_components::component
   ${UUID_LIBRARIES}
+  EXPORT_DEPENDENCIES
+  glm
+  magic_enum
+  nav2_msgs
+  rclcpp
+  rclcpp_action
+  sfg_imgui_vendor
+  sfg_utils
   yaml-cpp
 )
 

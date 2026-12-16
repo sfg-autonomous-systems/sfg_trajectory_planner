@@ -25,6 +25,9 @@ namespace sfg_trajectory_planner::app::editor
     static constexpr auto s_modify_waypoint_constraints_popup_id = "modify_waypoint_constraints_popup";
     static constexpr auto s_modify_waypoint_constraints_button_text = "C";
 
+    static constexpr auto s_success_color = ImVec4(0.0f, 1.0f, 0.0f, 1.0f);
+    static constexpr auto s_error_color = ImVec4(1.0f, 0.0f, 0.0f, 1.0f);
+
     TrajectoryEditor::TrajectoryEditor(engine::editor::EditorContext &editor_context) : SceneObjectEditor(editor_context)
     {
     }
@@ -87,17 +90,17 @@ namespace sfg_trajectory_planner::app::editor
             return;
         }
 
-        if (ImGui::Button("Follow Trajectory", ImVec2(-1.0f, 0.0f)))
-        {
-            target()->follow_trajectory();
-        }
+        render_follow_status_inspector();
 
         auto trajectory = target();
         auto dirty = false;
         auto record_object = false;
         auto add_waypoint = false;
+
         auto action_name = trajectory->get_action_name();
         auto frame_id = trajectory->get_frame_id();
+        auto interpolate_waypoints = trajectory->get_interpolate_waypoints();
+        auto interpolation_spacing = trajectory->get_interpolation_spacing();
         auto color = trajectory->get_color();
 
         dirty |= ImGui::InputText("Action Name", &action_name, ImGuiInputTextFlags_EnterReturnsTrue);
@@ -106,22 +109,41 @@ namespace sfg_trajectory_planner::app::editor
         dirty |= ImGui::InputText("Frame ID", &frame_id, ImGuiInputTextFlags_EnterReturnsTrue);
         record_object |= ImGui::IsItemActivated();
 
+        const auto spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+
+        // The slider is shortened by the checkbox's width, so that the label lines up with those of the other fields.
+        ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - spacing);
+        ImGui::BeginDisabled(!interpolate_waypoints);
+        dirty |= ImGui::SliderFloat(
+            "##interpolation_spacing",
+            &interpolation_spacing,
+            core::Trajectory::s_min_interpolation_spacing,
+            1.0f,
+            "%.3f",
+            ImGuiSliderFlags_AlwaysClamp);
+        record_object |= ImGui::IsItemActivated();
+        ImGui::EndDisabled();
+
+        ImGui::SameLine(0.0f, spacing);
+        dirty |= ImGui::Checkbox("##interpolate_waypoints", &interpolate_waypoints);
+        record_object |= ImGui::IsItemActivated();
+        ImGui::SetItemTooltip("Interpolate Waypoints");
+
+        ImGui::SameLine(0.0f, spacing);
+        ImGui::TextUnformatted("Interpolation Spacing [m]");
+
         dirty |= ImGui::ColorEdit3("Color", glm::value_ptr(color));
         record_object |= ImGui::IsItemActivated();
 
-        if (ImGui::BeginTable("waypoints_table", 4, s_waypoints_table_flags))
+        if (ImGui::BeginTable("waypoints_table", 3, s_waypoints_table_flags))
         {
             ImGui::TableSetupColumn("Waypoint", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("Time from last [s]", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("Transform", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_IndentDisable, ImGui::CalcTextSize(s_add_button_text).x + ImGui::GetStyle().ItemSpacing.x);
 
             ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
             ImGui::TableNextColumn();
             ImGui::TableHeader("Waypoint");
-
-            ImGui::TableNextColumn();
-            ImGui::TableHeader("Time from last [s]");
 
             ImGui::TableNextColumn();
             ImGui::TableHeader("Transform");
@@ -154,14 +176,8 @@ namespace sfg_trajectory_planner::app::editor
                 auto waypoint_dirty = false;
                 auto waypoint_record_object = false;
                 auto remove_waypoint = false;
-                auto time_from_last = trajectory->get_waypoint_time_from_last(index);
                 auto transform_ls = trajectory->get_waypoint_transform_ls(index);
                 auto constraints = trajectory->get_waypoint_constraints(index);
-
-                waypoint_dirty |= ImGui::DragFloat("##time_from_last", &time_from_last, 0.01f, 0.0f, std::numeric_limits<float>::max());
-                waypoint_record_object |= ImGui::IsItemActivated();
-
-                ImGui::TableNextColumn();
 
                 if (render_transform_inspector(transform_ls, trajectory->can_translate_waypoint(index), trajectory->can_rotate_waypoint(index), trajectory->can_scale_waypoint(index), false))
                 {
@@ -206,8 +222,8 @@ namespace sfg_trajectory_planner::app::editor
                                 constraints |= constraint;
                             }
                             waypoint_dirty = true;
-                            waypoint_record_object |= ImGui::IsItemActivated();
                         }
+                        waypoint_record_object |= ImGui::IsItemActivated();
                     }
                     ImGui::EndPopup();
                 }
@@ -219,7 +235,6 @@ namespace sfg_trajectory_planner::app::editor
 
                 if (waypoint_dirty)
                 {
-                    trajectory->set_waypoint_time_from_last(index, time_from_last);
                     trajectory->set_waypoint_constraints(index, constraints);
 
                     if (remove_waypoint)
@@ -248,12 +263,96 @@ namespace sfg_trajectory_planner::app::editor
         {
             trajectory->set_action_name(action_name);
             trajectory->set_frame_id(frame_id);
+            trajectory->set_interpolate_waypoints(interpolate_waypoints);
+            trajectory->set_interpolation_spacing(interpolation_spacing);
             trajectory->set_color(color);
 
             if (add_waypoint)
             {
                 trajectory->add_waypoint();
             }
+        }
+    }
+
+    void TrajectoryEditor::render_follow_status_inspector()
+    {
+        using State = core::Trajectory::FollowStatus::State;
+
+        auto trajectory = target();
+        const auto follow_status = trajectory->get_follow_status();
+        auto is_active = follow_status.m_state == State::Sending || follow_status.m_state == State::Following || follow_status.m_state == State::Canceling;
+
+        auto state_color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        std::string state_text = magic_enum::enum_name(follow_status.m_state).data();
+        std::string detail_text;
+
+        switch (follow_status.m_state)
+        {
+            case State::Idle:
+                state_color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                detail_text = "Ready to follow a trajectory.";
+                break;
+            case State::Sending:
+                detail_text = "Waiting for the action server...";
+                break;
+            case State::Following:
+                detail_text = follow_status.m_remaining_distance > 0.0f
+                                  ? fmt::format("{:.2f}m remaining", follow_status.m_remaining_distance)
+                                  : "Waiting for feedback...";
+                break;
+            case State::Canceling:
+                detail_text = fmt::format("{:.2f}m remaining", follow_status.m_remaining_distance);
+                break;
+            case State::Succeeded:
+                state_color = s_success_color;
+                detail_text = "The robot reached the goal.";
+                break;
+            case State::Canceled:
+                state_color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                detail_text = "The goal was canceled.";
+                break;
+            case State::Failed:
+                state_color = s_error_color;
+                detail_text = follow_status.m_error;
+                break;
+        }
+
+        if (!detail_text.empty() && detail_text.back() != '.')
+        {
+            detail_text += '.';
+        }
+
+        // The box always has room for exactly two rows, so that the fields below it never move.
+        const float height = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y;
+
+        if (ImGui::BeginChild("follow_status", ImVec2(0.0f, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+        {
+            ImGui::Text("State:  ");
+            ImGui::SameLine();
+            ImGui::TextColored(state_color, "%s", state_text.c_str());
+
+            ImGui::Text("Details:");
+            ImGui::SameLine();
+            auto is_cut_off = ImGui::CalcTextSize(detail_text.c_str()).x > ImGui::GetContentRegionAvail().x;
+            ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s", detail_text.c_str());
+
+            if (is_cut_off)
+            {
+                ImGui::SetItemTooltip("%s", detail_text.c_str());
+            }
+        }
+        ImGui::EndChild();
+
+        if (is_active)
+        {
+            if (ImGui::Button("Cancel", ImVec2(-1.0f, 0.0f)))
+            {
+                trajectory->cancel_follow_trajectory();
+            }
+        }
+        else if (ImGui::Button("Follow Trajectory", ImVec2(-1.0f, 0.0f)))
+        {
+            trajectory->follow_trajectory();
         }
     }
 }
