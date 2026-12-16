@@ -297,7 +297,7 @@ namespace sfg_trajectory_planner::app::core
         auto action = nav2_msgs::action::FollowPath::Goal();
         action.controller_id = "FollowPath";
         auto &path = action.path;
-        path.header.frame_id = "map";
+        path.header.frame_id = m_frame_id;
 
         for (size_t index = 0; index < m_waypoints.size(); index++)
         {
@@ -309,7 +309,7 @@ namespace sfg_trajectory_planner::app::core
             if (index == 0)
             {
                 geometry_msgs::msg::PoseStamped pose;
-                pose.header.frame_id = "map";
+                pose.header.frame_id = m_frame_id;
                 pose.pose.position.x = waypoint_position.x;
                 pose.pose.position.y = waypoint_position.y;
                 pose.pose.orientation.w = std::cos(current_yaw * 0.5f);
