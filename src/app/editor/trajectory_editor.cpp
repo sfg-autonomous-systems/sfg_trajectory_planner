@@ -316,6 +316,11 @@ namespace sfg_trajectory_planner::app::editor
                 break;
         }
 
+        if (!detail_text.empty() && detail_text.back() != '.')
+        {
+            detail_text += '.';
+        }
+
         // The box always has room for exactly two rows, so that the fields below it never move.
         const float height = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y;
 
