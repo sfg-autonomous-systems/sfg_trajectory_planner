@@ -21,8 +21,9 @@ in vec4 v_Color;
 out vec4 f_Color;
 
 void main() {
-    // Cut the square point into a circle.
-    if(distance(gl_PointCoord, vec2(0.5)) > 0.5)
+    // Cut the square point into a circle by comparing the squared distance to the squared radius.
+    vec2 offset = gl_PointCoord - vec2(0.5);
+    if(dot(offset, offset) > 0.25)
     {
         discard;
     }
