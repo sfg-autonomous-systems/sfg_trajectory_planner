@@ -85,7 +85,7 @@ namespace sfg_trajectory_planner::app::core
         void enforce_waypoint_constraints(size_t index);
 
         std::string m_action_name = "/follow_path";
-        std::string m_frame_id = "base_link";
+        std::string m_frame_id = "map";
         bool m_interpolate_waypoints = true;
         float m_interpolation_spacing = 0.05f;
         glm::vec3 m_color = {0.0f, 1.0f, 0.0f};

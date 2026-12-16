@@ -262,7 +262,6 @@ namespace sfg_trajectory_planner::app::editor
         if (dirty)
         {
             trajectory->set_action_name(action_name);
-            trajectory->set_frame_id(frame_id);
             trajectory->set_interpolate_waypoints(interpolate_waypoints);
             trajectory->set_interpolation_spacing(interpolation_spacing);
             trajectory->set_color(color);

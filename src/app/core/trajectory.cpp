@@ -297,7 +297,7 @@ namespace sfg_trajectory_planner::app::core
         for (size_t index = 0; index < m_waypoints.size(); index++)
         {
             glm::mat4 waypoint_ws_matrix = ls_to_ws_matrix * m_waypoints[index].m_transform_ls.get_matrix();
-            glm::vec3 waypoint_position = glm::vec3(waypoint_ws_matrix[3]);
+            const auto waypoint_position = glm::vec3(waypoint_ws_matrix[3]);
             const glm::vec3 waypoint_forward = glm::normalize(glm::vec3(waypoint_ws_matrix[0]));
             const auto current_yaw = std::atan2(waypoint_forward.y, waypoint_forward.x);
 
@@ -314,26 +314,26 @@ namespace sfg_trajectory_planner::app::core
             }
 
             glm::mat4 last_waypoint_ws_matrix = ls_to_ws_matrix * m_waypoints[index - 1].m_transform_ls.get_matrix();
-            glm::vec3 last_waypoint_position = glm::vec3(last_waypoint_ws_matrix[3]);
+            const auto last_waypoint_position = glm::vec3(last_waypoint_ws_matrix[3]);
             const glm::vec3 last_waypoint_forward = glm::normalize(glm::vec3(last_waypoint_ws_matrix[0]));
-            const float last_yaw = std::atan2(last_waypoint_forward.y, last_waypoint_forward.x);
+            const auto last_yaw = std::atan2(last_waypoint_forward.y, last_waypoint_forward.x);
 
-            const float distance = glm::length(waypoint_position - last_waypoint_position);
+            const auto distance = glm::length(waypoint_position - last_waypoint_position);
             if (distance < 1e-4f)
             {
                 continue;
             }
 
-            const float delta_yaw = std::atan2(std::sin(current_yaw - last_yaw), std::cos(current_yaw - last_yaw));
+            const auto delta_yaw = std::atan2(std::sin(current_yaw - last_yaw), std::cos(current_yaw - last_yaw));
             const size_t step_count = m_interpolate_waypoints ? std::max<size_t>(1, static_cast<size_t>(std::ceil(distance / m_interpolation_spacing))) : 1;
             for (size_t step = 1; step <= step_count; step++)
             {
-                const float step_amount = static_cast<float>(step) / static_cast<float>(step_count);
+                const auto step_amount = static_cast<float>(step) / static_cast<float>(step_count);
                 const glm::vec3 interpolated_pos = glm::mix(last_waypoint_position, waypoint_position, step_amount);
-                const float interpolated_yaw = last_yaw + delta_yaw * step_amount;
+                const auto interpolated_yaw = last_yaw + delta_yaw * step_amount;
 
                 geometry_msgs::msg::PoseStamped pose;
-                pose.header.frame_id = "map";
+                pose.header.frame_id = m_frame_id;
                 pose.pose.position.x = interpolated_pos.x;
                 pose.pose.position.y = interpolated_pos.y;
                 pose.pose.orientation.z = std::sin(interpolated_yaw * 0.5f);
