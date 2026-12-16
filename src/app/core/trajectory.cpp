@@ -369,7 +369,7 @@ namespace sfg_trajectory_planner::app::core
         {
             std::lock_guard lock(m_mutex);
             // The state is left alone, because feedback still arrives while the goal is being canceled.
-            m_follow_status.m_remaining_distance = feedback->distance_to_goal;
+            m_follow_status.m_remaining_distance = feedback->tracking_feedback.remaining_path_length;
         };
 
         send_goal_options.result_callback = [this](const rclcpp_action::ClientGoalHandle<nav2_msgs::action::FollowPath>::WrappedResult &result)
