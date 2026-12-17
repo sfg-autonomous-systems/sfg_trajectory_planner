@@ -1,12 +1,9 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.20)
 project(sfg_trajectory_planner)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
-
-cmake_policy(SET CMP0072 NEW)
-cmake_policy(SET CMP0079 NEW)
 
 # ########################################################################################################
 # Find dependencies.                                                                                     #
