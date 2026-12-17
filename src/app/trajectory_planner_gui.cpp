@@ -1,6 +1,6 @@
 #include "sfg_trajectory_planner/app/trajectory_planner_gui.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <ament_index_cpp/get_package_share_path.hpp>
 
 #include "sfg_trajectory_planner/app/core/grid.hpp"
 #include "sfg_trajectory_planner/app/core/trajectory.hpp"
@@ -28,7 +28,7 @@ namespace sfg_trajectory_planner::app
     TrajectoryPlannerGui::FileDialogResult TrajectoryPlannerGui::s_file_dialog_result;
 
     TrajectoryPlannerGui::TrajectoryPlannerGui(rclcpp::Node *node)
-        : m_asset_locator(ament_index_cpp::get_package_share_directory(STRINGIFY(sfg_trajectory_planner)) + "/assets"),
+        : m_asset_locator(ament_index_cpp::get_package_share_path(STRINGIFY(sfg_trajectory_planner)) / "assets"),
           m_scene(m_scene_object_factory),
           m_renderer(m_camera,
                      m_asset_locator.load_asset<engine::core::gfx::Material>(std::filesystem::path("materials/line.mat")),
