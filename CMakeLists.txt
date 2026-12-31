@@ -93,15 +93,6 @@ sfg_utils__add_component("trajectory_planner" "${PROJECT_NAME}::TrajectoryPlanne
   geometry_msgs::geometry_msgs
   rclcpp_components::component
   ${UUID_LIBRARIES}
-  EXPORT_DEPENDENCIES
-  glm
-  magic_enum
-  nav2_msgs
-  rclcpp
-  rclcpp_action
-  sfg_imgui_vendor
-  sfg_utils
-  yaml-cpp
 )
 
 # Add GLM_SWIZZLE to the compile definitions of the trajectory_planner library to enable swizzling for glm vector types.
